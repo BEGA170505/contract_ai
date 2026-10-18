@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Demostración CSR</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #0f172a; color: #e2e8f0; padding: 30px; }
+        .card-pro { background: #1f2937; border-radius: 12px; padding: 20px; margin-bottom: 15px; }
+        #loading { text-align: center; margin-top: 50px; color: #64748b; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="mb-4">💻 Renderizado del Lado del Cliente (CSR)</h1>
+        <p class="text-secondary">Este HTML llegó vacío. Javascript está descargando y pintando los datos...</p>
+        
+        <!-- Contenedor vacío donde JS inyectará los datos -->
+        <div id="data-container" class="row">
+            <h4 id="loading">Cargando datos desde la API... ⏳</h4>
+        </div>
+    </div>
+
+    <script>
+        // Simulamos el renderizado del lado del cliente pidiendo datos a una API
+        window.addEventListener('DOMContentLoaded', () => {
+            // Simulamos un pequeño retraso de red para notar la diferencia de carga
+            setTimeout(() => {
+                fetch('/api/data')
+                    .then(response => response.json())
+                    .then(data => {
+                        const container = document.getElementById('data-container');
+                        container.innerHTML = ''; // Limpiamos el mensaje de carga
+                        
+                        data.items.forEach(item => {
+                            const html = `
+                                <div class="col-md-4">
+                                    <div class="card-pro">
+                                        <h5>${item.title}</h5>
+                                        <p class="mb-0 text-success">${item.status}</p>
+                                    </div>
+                                </div>
+                            `;
+                            container.innerHTML += html;
+                        });
+                    });
+            }, 1000); // 1 segundo de retraso simulado
+        });
+    </script>
+</body>
+</html>

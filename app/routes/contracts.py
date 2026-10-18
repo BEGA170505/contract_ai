@@ -94,3 +94,40 @@ async def upload_contract(
             "user": payload.get("sub")
         }
     )
+
+
+# -------------------------------------------------------------------
+# 📊 PRÁCTICA 1.3: RUTAS PARA DEMOSTRACIÓN DE SSR VS CSR
+# -------------------------------------------------------------------
+
+# 📝 Datos simulados de la base de datos
+fake_data = [
+    {"id": 1, "title": "Contrato Arrendamiento.pdf", "status": "Completado"},
+    {"id": 2, "title": "Acuerdo Confidencialidad.pdf", "status": "Pendiente"},
+    {"id": 3, "title": "Contrato Compraventa.pdf", "status": "En Revisión"},
+]
+
+# 🖥️ Ruta SSR (Renderizado del lado del servidor)
+@router.get("/ssr-demo", response_class=HTMLResponse)
+async def ssr_demo(request: Request):
+    # FastAPI renderiza todo el HTML de una vez con los datos inyectados
+    return templates.TemplateResponse(
+        name="ssr.html",
+        request=request,
+        context={"items": fake_data}
+    )
+
+# 💻 Ruta CSR (Renderizado del lado del cliente)
+@router.get("/csr-demo", response_class=HTMLResponse)
+async def csr_demo(request: Request):
+    # FastAPI devuelve un HTML vacío. El navegador hará fetch a /api/data
+    return templates.TemplateResponse(
+        name="csr.html",
+        request=request,
+        context={}
+    )
+
+# 📡 API Endpoint para el CSR
+@router.get("/api/data")
+async def get_data():
+    return {"items": fake_data}

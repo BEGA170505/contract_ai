@@ -4,6 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Contract AI Dashboard</title>
+    <link rel="manifest" href="/manifest.json">
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 
@@ -143,7 +144,319 @@
 
     </div>
 
+    <!-- 🌟 PRÁCTICA 2.1: NOTIFICACIONES PUSH & CARACTERÍSTICAS NATIVAS -->
+    <div class="row mt-4">
+
+        <!-- 🔔 TARJETA 1: NOTIFICACIONES PUSH -->
+        <div class="col-md-6 mb-4">
+            <div class="card-pro h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">🔔 Notificaciones Push</h4>
+                    <span id="notif-badge" class="badge bg-secondary">Cargando estado...</span>
+                </div>
+                <p class="text-secondary small">
+                    Permite enviar avisos al usuario en segundo plano utilizando la API de Notificaciones y el Service Worker.
+                </p>
+
+                <div id="notif-alert" class="alert d-none small mb-3"></div>
+
+                <div class="d-flex gap-2 flex-wrap">
+                    <button id="btn-req-notif" class="btn btn-outline-primary btn-sm" onclick="solicitarPermisoNotif()">
+                        1. Solicitar Permiso
+                    </button>
+                    <button id="btn-send-notif" class="btn btn-primary btn-sm" onclick="enviarNotificacionPrueba()" disabled>
+                        2. Enviar Notificación Push
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 📍 TARJETA 2: GEOLOCALIZACIÓN NATIVA -->
+        <div class="col-md-6 mb-4">
+            <div class="card-pro h-100">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">📍 Geolocalización Legal</h4>
+                    <span id="geo-badge" class="badge bg-secondary">Sin consultar</span>
+                </div>
+                <p class="text-secondary small">
+                    Accede al GPS/Ubicación nativa del dispositivo para registrar la firma y análisis seguro de contratos.
+                </p>
+
+                <div id="geo-alert" class="alert d-none small mb-3"></div>
+
+                <button class="btn btn-outline-info btn-sm" onclick="obtenerUbicacion()">
+                    Obtener Coordenadas GPS
+                </button>
+            </div>
+        </div>
+
+        <!-- 📸 TARJETA 3: CÁMARA NATIVA (ESCÁNER DE CONTRATO) -->
+        <div class="col-12 mb-4">
+            <div class="card-pro">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">📸 Escáner de Contrato con Cámara Nativa</h4>
+                    <span id="camera-badge" class="badge bg-secondary">Inactiva</span>
+                </div>
+                <p class="text-secondary small">
+                    Solicita acceso al hardware de cámara mediante <code>navigator.mediaDevices.getUserMedia</code> para capturar contratos físicos.
+                </p>
+
+                <div id="camera-alert" class="alert d-none small mb-3"></div>
+
+                <div class="d-flex gap-2 mb-3">
+                    <button id="btn-open-camera" class="btn btn-success btn-sm" onclick="iniciarCamara()">
+                        Iniciar Cámara
+                    </button>
+                    <button id="btn-snap-camera" class="btn btn-warning btn-sm d-none" onclick="capturarFoto()">
+                        Capturar Foto
+                    </button>
+                    <button id="btn-stop-camera" class="btn btn-danger btn-sm d-none" onclick="detenerCamara()">
+                        Detener Cámara
+                    </button>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 text-center">
+                        <video id="video-stream" autoplay playsinline style="width: 100%; max-height: 280px; border-radius: 8px; background: #111827; display: none; object-fit: cover;"></video>
+                    </div>
+                    <div class="col-md-6 text-center">
+                        <canvas id="photo-canvas" style="width: 100%; max-height: 280px; border-radius: 8px; background: #111827; display: none; object-fit: contain;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
 </div>
 
+    <!-- ⚙️ SCRIPTS DE PWA, SERVICE WORKER Y APIS NATIVAS -->
+    <script>
+        let swRegistration = null;
+        let mediaStream = null;
+
+        // 1. REGISTRO DEL SERVICE WORKER
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => {
+                        swRegistration = registration;
+                        console.log('ServiceWorker registrado:', registration.scope);
+                        actualizarEstadoNotificaciones();
+                    })
+                    .catch(error => {
+                        console.error('Error al registrar ServiceWorker:', error);
+                    });
+            });
+        } else {
+            console.warn('Service Workers no soportados en este navegador');
+        }
+
+        // ==========================================
+        // 🔔 GESTIÓN DE NOTIFICACIONES PUSH
+        // ==========================================
+        function actualizarEstadoNotificaciones() {
+            const badge = document.getElementById('notif-badge');
+            const btnSend = document.getElementById('btn-send-notif');
+            const alertBox = document.getElementById('notif-alert');
+
+            if (!('Notification' in window)) {
+                badge.className = 'badge bg-secondary';
+                badge.innerText = 'No compatible';
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                badge.className = 'badge bg-success';
+                badge.innerText = 'Permiso Concedido';
+                btnSend.disabled = false;
+                alertBox.className = 'alert alert-success small mb-3';
+                alertBox.innerHTML = '✅ <strong>Permiso concedido:</strong> El dispositivo autorizó recibir notificaciones push.';
+                alertBox.classList.remove('d-none');
+            } else if (Notification.permission === 'denied') {
+                badge.className = 'badge bg-danger';
+                badge.innerText = 'Permiso Denegado';
+                btnSend.disabled = true;
+                alertBox.className = 'alert alert-danger small mb-3';
+                alertBox.innerHTML = '❌ <strong>Permiso bloqueado:</strong> El usuario denegó las notificaciones. Debes cambiarlas desde la configuración del navegador.';
+                alertBox.classList.remove('d-none');
+            } else {
+                badge.className = 'badge bg-warning text-dark';
+                badge.innerText = 'Permiso Pendiente';
+                btnSend.disabled = true;
+            }
+        }
+
+        async function solicitarPermisoNotif() {
+            if (!('Notification' in window)) {
+                alert('Este navegador no soporta notificaciones.');
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                actualizarEstadoNotificaciones();
+            } catch (err) {
+                console.error('Error al solicitar permiso:', err);
+            }
+        }
+
+        function enviarNotificacionPrueba() {
+            if (Notification.permission !== 'granted') {
+                alert('Debes conceder los permisos primero.');
+                return;
+            }
+
+            const titulo = 'Contract AI - Aviso Legal';
+            const opciones = {
+                body: '¡Notificación Push de prueba enviada con éxito desde el Service Worker! 📄⚡',
+                icon: 'https://cdn-icons-png.flaticon.com/192/3135/3135679.png',
+                badge: 'https://cdn-icons-png.flaticon.com/192/3135/3135679.png',
+                vibrate: [200, 100, 200]
+            };
+
+            if (swRegistration && swRegistration.showNotification) {
+                swRegistration.showNotification(titulo, opciones);
+            } else {
+                new Notification(titulo, opciones);
+            }
+        }
+
+        // ==========================================
+        // 📍 GESTIÓN DE GEOLOCALIZACIÓN NATIVA
+        // ==========================================
+        function obtenerUbicacion() {
+            const badge = document.getElementById('geo-badge');
+            const alertBox = document.getElementById('geo-alert');
+
+            if (!('geolocation' in navigator)) {
+                badge.className = 'badge bg-secondary';
+                badge.innerText = 'No disponible';
+                alertBox.className = 'alert alert-warning small mb-3';
+                alertBox.innerText = 'Tu navegador no cuenta con API de geolocalización.';
+                alertBox.classList.remove('d-none');
+                return;
+            }
+
+            alertBox.className = 'alert alert-info small mb-3';
+            alertBox.innerText = 'Consultando coordenadas GPS nativas...';
+            alertBox.classList.remove('d-none');
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    // Éxito: Permiso concedido
+                    badge.className = 'badge bg-success';
+                    badge.innerText = 'Ubicación Obtenida';
+                    const lat = pos.coords.latitude.toFixed(5);
+                    const lon = pos.coords.longitude.toFixed(5);
+                    const precision = pos.coords.accuracy.toFixed(1);
+
+                    alertBox.className = 'alert alert-success small mb-3';
+                    alertBox.innerHTML = `
+                        ✅ <strong>Permiso Concedido:</strong><br>
+                        • <strong>Latitud:</strong> ${lat}<br>
+                        • <strong>Longitud:</strong> ${lon}<br>
+                        • <strong>Precisión:</strong> ±${precision} metros
+                    `;
+                },
+                (error) => {
+                    // Error o Permiso denegado
+                    badge.className = 'badge bg-danger';
+                    badge.innerText = 'Permiso Denegado';
+                    let detalle = 'Error desconocido al acceder a la ubicación.';
+                    if (error.code === error.PERMISSION_DENIED) {
+                        detalle = '❌ El usuario denegó el acceso a la ubicación nativa (PERMISSION_DENIED).';
+                    } else if (error.code === error.POSITION_UNAVAILABLE) {
+                        detalle = '⚠️ La información de ubicación no está disponible.';
+                    } else if (error.code === error.TIMEOUT) {
+                        detalle = '⏱️ Se agotó el tiempo de espera para obtener la ubicación.';
+                    }
+
+                    alertBox.className = 'alert alert-danger small mb-3';
+                    alertBox.innerHTML = `<strong>Acceso fallido:</strong> ${detalle}`;
+                },
+                { enableHighAccuracy: true, timeout: 8000 }
+            );
+        }
+
+        // ==========================================
+        // 📸 GESTIÓN DE CÁMARA NATIVA (getUserMedia)
+        // ==========================================
+        async function iniciarCamara() {
+            const badge = document.getElementById('camera-badge');
+            const alertBox = document.getElementById('camera-alert');
+            const video = document.getElementById('video-stream');
+            const btnOpen = document.getElementById('btn-open-camera');
+            const btnSnap = document.getElementById('btn-snap-camera');
+            const btnStop = document.getElementById('btn-stop-camera');
+
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                video.srcObject = mediaStream;
+                video.style.display = 'block';
+
+                badge.className = 'badge bg-success';
+                badge.innerText = 'Transmitiendo en Vivo';
+
+                alertBox.className = 'alert alert-success small mb-3';
+                alertBox.innerHTML = '✅ <strong>Permiso concedido:</strong> Acceso a la cámara web nativa activado.';
+                alertBox.classList.remove('d-none');
+
+                btnOpen.classList.add('d-none');
+                btnSnap.classList.remove('d-none');
+                btnStop.classList.remove('d-none');
+            } catch (err) {
+                console.error('Error al solicitar cámara:', err);
+                badge.className = 'badge bg-danger';
+                badge.innerText = 'Permiso Denegado';
+
+                alertBox.className = 'alert alert-danger small mb-3';
+                if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+                    alertBox.innerHTML = '❌ <strong>Permiso Denegado:</strong> El usuario bloqueó el acceso a la cámara nativa (NotAllowedError).';
+                } else if (err.name === 'NotFoundError') {
+                    alertBox.innerHTML = '⚠️ <strong>Dispositivo no encontrado:</strong> No se detectó ninguna cámara conectada.';
+                } else {
+                    alertBox.innerHTML = `⚠️ <strong>Error al abrir cámara:</strong> ${err.message}`;
+                }
+                alertBox.classList.remove('d-none');
+            }
+        }
+
+        function capturarFoto() {
+            const video = document.getElementById('video-stream');
+            const canvas = document.getElementById('photo-canvas');
+            const context = canvas.getContext('2d');
+
+            canvas.width = video.videoWidth || 400;
+            canvas.height = video.videoHeight || 300;
+            context.drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.style.display = 'block';
+        }
+
+        function detenerCamara() {
+            const badge = document.getElementById('camera-badge');
+            const alertBox = document.getElementById('camera-alert');
+            const video = document.getElementById('video-stream');
+            const canvas = document.getElementById('photo-canvas');
+            const btnOpen = document.getElementById('btn-open-camera');
+            const btnSnap = document.getElementById('btn-snap-camera');
+            const btnStop = document.getElementById('btn-stop-camera');
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+
+            video.style.display = 'none';
+            canvas.style.display = 'none';
+            badge.className = 'badge bg-secondary';
+            badge.innerText = 'Inactiva';
+            alertBox.classList.add('d-none');
+
+            btnOpen.classList.remove('d-none');
+            btnSnap.classList.add('d-none');
+            btnStop.classList.add('d-none');
+        }
+    </script>
 </body>
 </html>

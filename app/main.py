@@ -26,3 +26,15 @@ def startup():
 # 🔗 Routes
 app.include_router(auth_router)
 app.include_router(contract_router)
+
+# 🌐 PWA Endpoints (Servir desde raíz)
+from fastapi.responses import FileResponse
+import os
+
+@app.get("/manifest.json", include_in_schema=False)
+async def manifest():
+    return FileResponse(os.path.join("app", "static", "manifest.json"))
+
+@app.get("/sw.js", include_in_schema=False)
+async def service_worker():
+    return FileResponse(os.path.join("app", "static", "sw.js"))
